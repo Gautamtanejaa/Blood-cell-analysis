@@ -1,0 +1,51 @@
+# Multi-stage Dockerfile for Blood Cell Analysis Frontend
+
+ARG NODE_VERSION=18
+
+# ============================================================================
+# Stage 1: Dependencies
+# ============================================================================
+FROM node:${NODE_VERSION}-alpine as dependencies
+
+WORKDIR /app
+
+COPY frontend/package*.json ./
+
+RUN npm ci --only=production && \
+    npm cache clean --force
+
+# ============================================================================
+# Stage 2: Build
+# ============================================================================
+FROM node:${NODE_VERSION}-alpine as build
+
+WORKDIR /app
+
+COPY frontend/package*.json ./
+RUN npm ci
+
+COPY frontend/ ./
+
+ARG VITE_API_URL=http://localhost:8000
+ENV VITE_API_URL=${VITE_API_URL}
+
+RUN npm run build
+
+# ============================================================================
+# Stage 3: Production
+# ============================================================================
+FROM nginx:alpine as production
+
+COPY --from=build /app/dist /usr/share/nginx/html
+
+COPY frontend/nginx.conf /etc/nginx/conf.d/default.conf
+
+RUN chown -R nginx:nginx /usr/share/nginx/html && \
+    chmod -R 755 /usr/share/nginx/html
+
+EXPOSE 80
+
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+    CMD wget --quiet --tries=1 --spider http://localhost/ || exit 1
+
+CMD ["nginx", "-g", "daemon off;"]

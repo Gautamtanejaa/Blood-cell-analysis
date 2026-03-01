@@ -1,0 +1,23 @@
+# Example override file for local development
+# Copy to docker-compose.override.yml and customize
+
+version: '3.8'
+
+services:
+  backend:
+    volumes:
+      - .:/app
+    environment:
+      DEBUG: "True"
+    command: uvicorn backend.main:app --host 0.0.0.0 --port 8000 --reload
+
+  backend-gpu:
+    volumes:
+      - .:/app
+    environment:
+      DEBUG: "True"
+    command: uvicorn backend.main:app --host 0.0.0.0 --port 8000 --reload
+
+  frontend:
+    ports:
+      - "3000:80"
